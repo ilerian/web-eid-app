@@ -17,8 +17,10 @@ target_link_libraries(web-eid controller ui pcsc)
 if(WIN32)
     if(CMAKE_SIZEOF_VOID_P EQUAL 8)
         set(PLATFORM x64)
+        set(SSL_SUFFIX -x64)
     else()
         set(PLATFORM x86)
+        set(SSL_SUFFIX "")
     endif()
     if(OPENSSL_ROOT_DIR)
         set(SSL_PATH "${OPENSSL_ROOT_DIR}/bin")
@@ -26,8 +28,63 @@ if(WIN32)
         get_filename_component(SSL_PATH "${OPENSSL_INCLUDE_DIR}/../bin" ABSOLUTE)
     endif()
 
-    # Define the destination path in the build directory
-    set(CARD_LIB_DESTINATION_PATH "${CMAKE_BINARY_DIR}/lib")
+    # Every third-party binary that ships in the MSI is first copied into a staging
+    # directory that mirrors the Qt layout (bin/ and plugins/<kind>/), plus lib/ for the
+    # card vendor libraries. WiX reads everything from the stage, so toolchain files are
+    # never touched.
+    #
+    # When SIGNCERT (SHA1 thumbprint of the code signing certificate, optionally with
+    # DIGPASS for the key container) is set, every PE file in the stage that does not
+    # already carry a valid Authenticode signature is signed before packaging. Files that
+    # vendors have already signed keep their original signature. Smart App Control on
+    # Windows 11 refuses to load unsigned DLLs with error 0xc0e90002, so the whole
+    # installation must be signed, not only web-eid.exe.
+    set(STAGE_DIR "${CMAKE_BINARY_DIR}/stage/$<CONFIG>")
+    set(QT_SUFFIX "$<$<CONFIG:Debug>:d>")
+    set(QT_PLUGINS "${qtCore_install_prefix}/../plugins")
+    set(STAGE_BIN_FILES
+        "${SSL_PATH}/libcrypto-3${SSL_SUFFIX}.dll"
+        "${SSL_PATH}/libssl-3${SSL_SUFFIX}.dll"
+        "${qtCore_install_prefix}/Qt6Core${QT_SUFFIX}.dll"
+        "${qtCore_install_prefix}/Qt6Gui${QT_SUFFIX}.dll"
+        "${qtCore_install_prefix}/Qt6Network${QT_SUFFIX}.dll"
+        "${qtCore_install_prefix}/Qt6Svg${QT_SUFFIX}.dll"
+        "${qtCore_install_prefix}/Qt6Widgets${QT_SUFFIX}.dll"
+        "${qtCore_install_prefix}/Qt6SvgWidgets${QT_SUFFIX}.dll"
+        "${qtCore_install_prefix}/D3DCompiler_47.dll"
+        "${qtCore_install_prefix}/opengl32sw.dll"
+    )
+    set(STAGE_COMMANDS
+        COMMAND ${CMAKE_COMMAND} -E make_directory
+            "${STAGE_DIR}/bin" "${STAGE_DIR}/lib"
+            "${STAGE_DIR}/plugins/platforms" "${STAGE_DIR}/plugins/styles"
+            "${STAGE_DIR}/plugins/imageformats" "${STAGE_DIR}/plugins/tls"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${STAGE_BIN_FILES} "${STAGE_DIR}/bin"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${QT_PLUGINS}/platforms/qwindows${QT_SUFFIX}.dll" "${STAGE_DIR}/plugins/platforms"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${QT_PLUGINS}/styles/qmodernwindowsstyle${QT_SUFFIX}.dll" "${STAGE_DIR}/plugins/styles"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${QT_PLUGINS}/imageformats/qsvg${QT_SUFFIX}.dll" "${STAGE_DIR}/plugins/imageformats"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${QT_PLUGINS}/tls/qopensslbackend${QT_SUFFIX}.dll" "${STAGE_DIR}/plugins/tls"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${AKISP11_DLL_PATH}" "${ETOKEN_DLL_PATH}" "${STAGE_DIR}/lib"
+    )
+
+    if(SIGNCERT)
+        list(APPEND SIGNCMD signtool.exe sign /a /v /fd SHA256 /sha1 ${SIGNCERT} ${PASSPARAM}
+            /du http://installer.id.ee /tr http://timestamp.digicert.com /td SHA256)
+        # The wrapper carries DIR and SIGNCMD as plain CMake variables, so no shell quoting
+        # of the signtool argument list is needed at build time.
+        set(SIGN_STAGE_SCRIPT "${CMAKE_BINARY_DIR}/sign_stage_$<CONFIG>.cmake")
+        file(GENERATE OUTPUT "${SIGN_STAGE_SCRIPT}" CONTENT
+"set(DIR [==[${STAGE_DIR}]==])
+set(SIGNCMD [==[${SIGNCMD}]==])
+include([==[${CMAKE_SOURCE_DIR}/cmake/SignDirectory.cmake]==])
+")
+        list(APPEND STAGE_COMMANDS COMMAND ${CMAKE_COMMAND} -P "${SIGN_STAGE_SCRIPT}")
+    endif()
 
     set(WEBEID_PATH web-eid.exe)
     set(BASE_FILE $<TARGET_NAME:web-eid>_${PROJECT_VERSION}.${PLATFORM})
@@ -36,29 +93,26 @@ if(WIN32)
         -ext WixToolset.UI.wixext
         -bv WixUIDialogBmp=${CMAKE_SOURCE_DIR}/install/dlgbmp.bmp
         -d MSI_VERSION=${PROJECT_VERSION}
-        -d ssl_path="${SSL_PATH}"
-        -d qt_suffix="$<$<CONFIG:Debug>:d>"
+        -d ssl_path="${STAGE_DIR}/bin"
+        -d qt_suffix="${QT_SUFFIX}"
         -d json=${CMAKE_CURRENT_BINARY_DIR}/eu.webeid.json
         -d jsonfirefox=${CMAKE_CURRENT_BINARY_DIR}/eu.webeid.firefox.json
         -d FIREFOX_URL="${FIREFOX_URL}"
         -d FIREFOX_UUID="${FIREFOX_UUID}"
         -d app_path=$<TARGET_FILE:web-eid>
-        -d AKISP11_DLL_PATH="${AKISP11_DLL_PATH}"
-        -d ETOKEN_DLL_PATH="${ETOKEN_DLL_PATH}"
-        -d CRYPTO_DLL_PATH="${CRYPTO_DLL_PATH}"
+        -d AKISP11_DLL_PATH="${STAGE_DIR}/lib/akisp11.dll"
+        -d ETOKEN_DLL_PATH="${STAGE_DIR}/lib/eToken.dll"
         ${CMAKE_SOURCE_DIR}/install/web-eid.wxs
         ${CMAKE_SOURCE_DIR}/install/WelcomeDlg.wxs
         ${CMAKE_SOURCE_DIR}/install/WixUI_Minimal.wxs
     )
 
     add_custom_target(installer DEPENDS web-eid
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${AKISP11_DLL_PATH} ${CARD_LIB_DESTINATION_PATH}
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ETOKEN_DLL_PATH} ${CARD_LIB_DESTINATION_PATH}
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CRYPTO_DLL_PATH} ${CARD_LIB_DESTINATION_PATH}
-
+        ${STAGE_COMMANDS}
         COMMAND ${WIX_CMD} -o "${BASE_FILE}.msi"
-        #Build MSI with QT
-        COMMAND ${WIX_CMD}  -d qt_path=${qtCore_install_prefix} -o "${BASE_FILE}.qt.msi"
+        # Build MSI with Qt; qt_path doubles as the switch for the bundled-Qt file list in
+        # web-eid.wxs and must point at <stage>/bin so "..\plugins" resolves inside the stage.
+        COMMAND ${WIX_CMD} -d qt_path="${STAGE_DIR}/bin" -o "${BASE_FILE}.qt.msi"
         WORKING_DIRECTORY $<TARGET_FILE_DIR:web-eid>
     )
     add_custom_target(bundle DEPENDS installer
@@ -72,10 +126,7 @@ if(WIN32)
             -o "${BASE_FILE}.exe"
         WORKING_DIRECTORY $<TARGET_FILE_DIR:web-eid>
     )
-	#message (SIGNCERT: ${SIGNCERT} PASSPARAM:${PASSPARAM})
     if(SIGNCERT)
-        list(APPEND SIGNCMD signtool.exe sign /a /v /fd SHA256 /sha1 ${SIGNCERT} ${PASSPARAM}
-            /du http://installer.id.ee /tr http://timestamp.digicert.com /td SHA256)
         add_custom_command(TARGET web-eid POST_BUILD
             COMMAND ${SIGNCMD} "$<$<BOOL:${CROSSSIGNCERT}>:/ph;/ac;${CROSSSIGNCERT}>" $<TARGET_FILE:web-eid>
             COMMAND_EXPAND_LISTS
