@@ -43,8 +43,10 @@ endif()
 
 list(JOIN UNSIGNED_FILES "\n  " listing)
 message(STATUS "Signing:\n  ${listing}")
+# Run through cmd: execute_process starts its child with a hidden window, which makes the
+# token's PIN dialog fail with 0x800704c7 (cancelled) when signtool is launched directly.
 execute_process(
-    COMMAND ${SIGNCMD} ${UNSIGNED_FILES}
+    COMMAND cmd /c ${SIGNCMD} ${UNSIGNED_FILES}
     RESULT_VARIABLE sign_result
 )
 if(NOT sign_result EQUAL 0)
