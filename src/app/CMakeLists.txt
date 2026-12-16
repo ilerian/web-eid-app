@@ -175,6 +175,7 @@ elseif(APPLE)
             COMMAND ${CMAKE_COMMAND} -E copy_if_different ${AKISP11_DLL_PATH} ${CARD_LIB_DESTINATION_PATH}
             COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ETOKEN_DLL_PATH} ${CARD_LIB_DESTINATION_PATH}
             COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CRYPTO_DLL_PATH} ${CARD_LIB_DESTINATION_PATH}
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ICA_DLL_PATH} ${CARD_LIB_DESTINATION_PATH}
             )
 
     add_custom_target(macdeployqt DEPENDS web-eid deploy-card-libs
