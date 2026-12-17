@@ -118,8 +118,25 @@ Allowed hash function values are SHA-224, SHA-256, SHA-384, SHA-512, SHA3-224,
 SHA3-256, SHA3-384, SHA3-512, and the hash function has to be supported by the
 card (see the `hashFunction` member of `supportedSignatureAlgorithms` array elements
 in the `get-signing-certificate` command output). The document hash length has to match
-the hash function output length and the hash function has to be supported by
+the hash function output length, or be a multiple of it (see below), and the hash function has to be supported by
 the electronic ID signing implementation.
+
+#### Signing several hashes with one call
+
+The `hash` field may hold several hashes joined together. The `signature` field of the result then
+holds one signature per hash, joined in the same order. There is no count and no separator, as the
+interface of the browser extension has room for one value only, so the receiver cuts the signatures
+by the length that follows from the key of the signing certificate:
+
+- RSA: the length of the modulus (RSA-2048 256 bytes, RSA-3072 384, RSA-4096 512);
+- ECDSA: `r || s`, each as long as the order of the curve (P-256 64 bytes, P-384 96, P-521 132).
+
+Every signature has exactly that length; if the card returns one that cannot be brought to it, the
+whole call fails. ImzaYeri and TruePact (agree-rest, `TokenSignatureFormat`) rely on this.
+
+Use SHA-256 for several hashes. The extension declares any 64-byte value as SHA-512, so two joined
+SHA-256 hashes and one SHA-512 hash look the same here: a 64-byte SHA-512 value is signed as two
+SHA-256 hashes, and a single SHA-512 hash cannot be signed.
 
 The user signing certificate for the `certificate` field can be retrieved
 with the `get-signing-certificate` command as described above:
