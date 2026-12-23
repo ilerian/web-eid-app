@@ -70,6 +70,8 @@
     <StandardDirectory Id="ProgramFiles6432Folder">
       <Directory Id="INSTALLFOLDER" Name="Web eID">
         <File Source="$(var.app_path)" />
+        <!-- Needed by lib\ICASecureStorePkcs11.dll. Windows looks for it next to web-eid.exe, not in lib. -->
+        <File Source="$(var.ICONV_DLL_PATH)" />
 <?ifdef var.qt_path ?>
         <File Source="$(var.VCPATH)\msvcp140$(var.qt_suffix).dll" />
         <File Source="$(var.VCPATH)\msvcp140_1$(var.qt_suffix).dll" />

@@ -50,6 +50,8 @@ if(WIN32)
     set(AKISP11_DLL_PATH "${CMAKE_SOURCE_DIR}/lib/win/akisp11.dll")
     set(ETOKEN_DLL_PATH "${CMAKE_SOURCE_DIR}/lib/win/eToken.dll")
     set(ICA_DLL_PATH "${CMAKE_SOURCE_DIR}/lib/win/ICASecureStorePkcs11.dll")
+    # Runtime dependency of ICASecureStorePkcs11.dll
+    set(ICONV_DLL_PATH "${CMAKE_SOURCE_DIR}/lib/win/iconv.dll")
 elseif(APPLE)
     # Define the source path of the DLL file for macOS
     set(AKISP11_DLL_PATH "${CMAKE_SOURCE_DIR}/lib/mac/libakisp11.dylib")
