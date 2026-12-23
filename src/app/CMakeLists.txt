@@ -69,7 +69,7 @@ if(WIN32)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${QT_PLUGINS}/tls/qopensslbackend${QT_SUFFIX}.dll" "${STAGE_DIR}/plugins/tls"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${AKISP11_DLL_PATH}" "${ETOKEN_DLL_PATH}" "${STAGE_DIR}/lib"
+            "${AKISP11_DLL_PATH}" "${ETOKEN_DLL_PATH}" "${ICA_DLL_PATH}" "${STAGE_DIR}/lib"
     )
 
     if(SIGNCERT)
@@ -102,6 +102,7 @@ include([==[${CMAKE_SOURCE_DIR}/cmake/SignDirectory.cmake]==])
         -d app_path=$<TARGET_FILE:web-eid>
         -d AKISP11_DLL_PATH="${STAGE_DIR}/lib/akisp11.dll"
         -d ETOKEN_DLL_PATH="${STAGE_DIR}/lib/eToken.dll"
+        -d ICA_DLL_PATH="${STAGE_DIR}/lib/ICASecureStorePkcs11.dll"
         ${CMAKE_SOURCE_DIR}/install/web-eid.wxs
         ${CMAKE_SOURCE_DIR}/install/WelcomeDlg.wxs
         ${CMAKE_SOURCE_DIR}/install/WixUI_Minimal.wxs

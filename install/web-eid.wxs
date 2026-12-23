@@ -108,6 +108,9 @@
           <Component Id="EtokenDll" Guid="a1b2c3d4-e5f6-7890-abcd-ef1234567890">
               <File Source="$(var.ETOKEN_DLL_PATH)" KeyPath="yes"/>
           </Component>
+          <Component Id="IcaDll" Guid="d092bb52-141b-4bde-b287-9f2dece7da7c">
+              <File Source="$(var.ICA_DLL_PATH)" KeyPath="yes"/>
+          </Component>
         </Directory>
           <Component Id="ChromeEdge" Transitive="yes" Condition="(CHROMEINSTALL = 1 OR EDGEINSTALL = 1)">
             <File Source="$(var.json)" />
