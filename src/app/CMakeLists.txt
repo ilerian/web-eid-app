@@ -154,6 +154,10 @@ elseif(APPLE)
     set_source_files_properties(${CMAKE_SOURCE_DIR}/install/appicon.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
     set_source_files_properties(InfoPlist.strings PROPERTIES MACOSX_PACKAGE_LOCATION Resources/en.lproj)
     set_target_properties(web-eid PROPERTIES MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/MacOSXBundleInfo.plist.in)
+    # macdeployqt points the binary at the bundled Qt frameworks, so no build RPATH is needed.
+    # Without this, 'cmake --install' strips the build RPATH (e.g. /opt/homebrew/lib) from
+    # the already signed binary and notarization rejects the package as invalidly signed.
+    set_target_properties(web-eid PROPERTIES BUILD_WITH_INSTALL_RPATH ON)
     configure_file(${CMAKE_SOURCE_DIR}/install/macos-postinstall.in root_firefox_scripts/postinstall @ONLY)
     configure_file(${CMAKE_SOURCE_DIR}/install/macos-native-preinstall.in root_native_scripts/preinstall @ONLY)
     configure_file(${CMAKE_SOURCE_DIR}/install/macos-native-postinstall.in root_native_scripts/postinstall @ONLY)
