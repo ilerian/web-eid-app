@@ -8,6 +8,8 @@ add_library(controller STATIC
     command-handlers/certificatereader.hpp
     command-handlers/getcertificate.cpp
     command-handlers/getcertificate.hpp
+    command-handlers/hashsigner.cpp
+    command-handlers/hashsigner.hpp
     command-handlers/sign.cpp
     command-handlers/sign.hpp
     command-handlers/signauthutils.cpp

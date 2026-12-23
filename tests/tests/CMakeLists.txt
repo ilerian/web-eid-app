@@ -11,3 +11,8 @@ target_include_directories(web-eid-tests PRIVATE
 target_link_libraries(web-eid-tests controller mock-ui pcsc-mock Qt${QT_VERSION_MAJOR}::Test)
 
 add_test(web-eid-tests web-eid-tests)
+
+add_executable(web-eid-hashsigner-tests WIN32 hashsigner-tests.cpp)
+target_link_libraries(web-eid-hashsigner-tests controller mock-ui pcsc-mock Qt${QT_VERSION_MAJOR}::Test)
+
+add_test(web-eid-hashsigner-tests web-eid-hashsigner-tests)

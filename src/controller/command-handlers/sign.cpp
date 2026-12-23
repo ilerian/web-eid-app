@@ -22,37 +22,11 @@
 
 #include "sign.hpp"
 
+#include "hashsigner.hpp"
 #include "signauthutils.hpp"
 #include "utils/utils.hpp"
 
-#include <QScopeGuard>
-
 using namespace electronic_id;
-
-namespace
-{
-
-QPair<QString, QVariantMap> signHash(const ElectronicID& eid, pcsc_cpp::byte_vector&& pin,
-                                     const QByteArray& docHash, const HashAlgorithm hashAlgo)
-{
-    size_t algoLength = hashAlgo.hashByteLength();
-    size_t hashCount = docHash.length() / algoLength;
-    QByteArray signatures;
-    QVariantMap variantMap;
-    for(size_t i = 0; i < hashCount; i++) {
-
-        const auto hashBytes = pcsc_cpp::byte_vector {docHash.begin()+i*algoLength,docHash.begin()+(i+1)*algoLength};
-        const auto signature = eid.signWithSigningKey(std::move(pin), hashBytes, hashAlgo);
-        variantMap = signatureAlgoToVariantMap(signature.second);
-
-        signatures.push_back(QByteArray::fromRawData(reinterpret_cast<const char*>(signature.first.data()),
-                                                         int(signature.first.size())));
-    }
-
-    return {signatures.toBase64(), variantMap};
-}
-
-} // namespace
 
 Sign::Sign(const CommandWithArguments& cmd) : CertificateReader(cmd)
 {
@@ -108,9 +82,11 @@ QVariantMap Sign::onConfirm(WebEidUI* window, const CardCertificateAndPinInfo& c
         pcsc_cpp::byte_vector pin;
         pin.reserve(5 + 16); // Avoid realloc: apdu + pin padding
         getPin(pin, cardCertAndPin.cardInfo->eid(), window);
-        const auto signature = signHash(cardCertAndPin.cardInfo->eid(), std::move(pin), docHash, hashAlgo);
-        return {{QStringLiteral("signature"), signature.first},
-                {QStringLiteral("signatureAlgorithm"), signature.second}};
+        const auto signature = signHashes(cardCertAndPin.cardInfo->eid(), std::move(pin), docHash,
+                                          hashAlgo, userEidCertificateFromArgs);
+        return {{QStringLiteral("signature"), QString(signature.first.toBase64())},
+                {QStringLiteral("signatureAlgorithm"),
+                 signatureAlgoToVariantMap(signature.second)}};
 
     } catch (const VerifyPinFailed& failure) {
         switch (failure.status()) {
@@ -150,15 +126,13 @@ void Sign::validateAndStoreDocHashAndHashAlgo(const QVariantMap& args)
     if (hashAlgoInput.size() > 8) {
         THROW(CommandHandlerInputDataError, "hashFunction value is invalid");
     }
-    hashAlgo = HashAlgorithm(hashAlgoInput.toStdString());
-    //TODO: revisit the algorithm
-    if( hashAlgo == HashAlgorithm::SHA512){
-        hashAlgo = HashAlgorithm::SHA256;
-    }
+    hashAlgo =
+        hashAlgorithmOfEach(HashAlgorithm(hashAlgoInput.toStdString()), docHash.length());
 
-    if (docHash.length() % int(hashAlgo.hashByteLength()) != 0 ) {
+    // One or more joined hashes.
+    if (docHash.isEmpty() || docHash.length() % int(hashAlgo.hashByteLength()) != 0) {
         THROW(CommandHandlerInputDataError,
-              std::string(hashAlgo) + " hash must be " + std::to_string(hashAlgo.hashByteLength())
-                  + " bytes long, but is " + std::to_string(docHash.length()) + " instead");
+              std::string(hashAlgo) + " hashes must be " + std::to_string(hashAlgo.hashByteLength())
+                  + " bytes long each, but the value is " + std::to_string(docHash.length()) + " instead");
     }
 }

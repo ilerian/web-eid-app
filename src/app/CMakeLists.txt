@@ -69,7 +69,8 @@ if(WIN32)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${QT_PLUGINS}/tls/qopensslbackend${QT_SUFFIX}.dll" "${STAGE_DIR}/plugins/tls"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${AKISP11_DLL_PATH}" "${ETOKEN_DLL_PATH}" "${STAGE_DIR}/lib"
+            "${AKISP11_DLL_PATH}" "${ETOKEN_DLL_PATH}" "${ICA_DLL_PATH}" "${ICONV_DLL_PATH}"
+            "${STAGE_DIR}/lib"
     )
 
     if(SIGNCERT)
@@ -102,6 +103,8 @@ include([==[${CMAKE_SOURCE_DIR}/cmake/SignDirectory.cmake]==])
         -d app_path=$<TARGET_FILE:web-eid>
         -d AKISP11_DLL_PATH="${STAGE_DIR}/lib/akisp11.dll"
         -d ETOKEN_DLL_PATH="${STAGE_DIR}/lib/eToken.dll"
+        -d ICA_DLL_PATH="${STAGE_DIR}/lib/ICASecureStorePkcs11.dll"
+        -d ICONV_DLL_PATH="${STAGE_DIR}/lib/iconv.dll"
         ${CMAKE_SOURCE_DIR}/install/web-eid.wxs
         ${CMAKE_SOURCE_DIR}/install/WelcomeDlg.wxs
         ${CMAKE_SOURCE_DIR}/install/WixUI_Minimal.wxs
@@ -154,6 +157,10 @@ elseif(APPLE)
     set_source_files_properties(${CMAKE_SOURCE_DIR}/install/appicon.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
     set_source_files_properties(InfoPlist.strings PROPERTIES MACOSX_PACKAGE_LOCATION Resources/en.lproj)
     set_target_properties(web-eid PROPERTIES MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/MacOSXBundleInfo.plist.in)
+    # macdeployqt points the binary at the bundled Qt frameworks, so no build RPATH is needed.
+    # Without this, 'cmake --install' strips the build RPATH (e.g. /opt/homebrew/lib) from
+    # the already signed binary and notarization rejects the package as invalidly signed.
+    set_target_properties(web-eid PROPERTIES BUILD_WITH_INSTALL_RPATH ON)
     configure_file(${CMAKE_SOURCE_DIR}/install/macos-postinstall.in root_firefox_scripts/postinstall @ONLY)
     configure_file(${CMAKE_SOURCE_DIR}/install/macos-native-preinstall.in root_native_scripts/preinstall @ONLY)
     configure_file(${CMAKE_SOURCE_DIR}/install/macos-native-postinstall.in root_native_scripts/postinstall @ONLY)
@@ -175,6 +182,7 @@ elseif(APPLE)
             COMMAND ${CMAKE_COMMAND} -E copy_if_different ${AKISP11_DLL_PATH} ${CARD_LIB_DESTINATION_PATH}
             COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ETOKEN_DLL_PATH} ${CARD_LIB_DESTINATION_PATH}
             COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CRYPTO_DLL_PATH} ${CARD_LIB_DESTINATION_PATH}
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ICA_DLL_PATH} ${CARD_LIB_DESTINATION_PATH}
             )
 
     add_custom_target(macdeployqt DEPENDS web-eid deploy-card-libs

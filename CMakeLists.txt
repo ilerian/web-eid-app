@@ -49,11 +49,15 @@ if(WIN32)
     # Define the source path of the DLL file for Windows
     set(AKISP11_DLL_PATH "${CMAKE_SOURCE_DIR}/lib/win/akisp11.dll")
     set(ETOKEN_DLL_PATH "${CMAKE_SOURCE_DIR}/lib/win/eToken.dll")
+    set(ICA_DLL_PATH "${CMAKE_SOURCE_DIR}/lib/win/ICASecureStorePkcs11.dll")
+    # Runtime dependency of ICASecureStorePkcs11.dll
+    set(ICONV_DLL_PATH "${CMAKE_SOURCE_DIR}/lib/win/iconv.dll")
 elseif(APPLE)
     # Define the source path of the DLL file for macOS
     set(AKISP11_DLL_PATH "${CMAKE_SOURCE_DIR}/lib/mac/libakisp11.dylib")
     set(ETOKEN_DLL_PATH "${CMAKE_SOURCE_DIR}/lib/mac/libeToken.dylib")
     set(CRYPTO_DLL_PATH "${CMAKE_SOURCE_DIR}/lib/mac/libcrypto.3.dylib")
+    set(ICA_DLL_PATH "${CMAKE_SOURCE_DIR}/lib/mac/libICASecureStorePkcs11.dylib")
 endif()
 set(MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}.${PROJECT_VERSION_PATCH}")
 set(MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION_TWEAK})
